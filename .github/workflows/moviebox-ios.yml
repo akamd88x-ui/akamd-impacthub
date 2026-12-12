@@ -1,0 +1,46 @@
+name: Build MovieBox Play for iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/moviebox-ios.yml'
+      - 'apps/MovieBox-iOS/main.m'
+      - 'apps/MovieBox-iOS/index.html'
+      - 'apps/MovieBox-iOS/package.py'
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: apps/MovieBox-iOS
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile using Apple SDK
+        run: |
+          set -eu
+          xcodebuild -version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install Pillow
+          rm -f MovieBox-Play-unsigned.ipa
+          python package.py
+          unzip -q MovieBox-Play-unsigned.ipa
+          app=Payload/MovieBox.app
+          plutil -lint "$app/Info.plist"
+          xcrun vtool -show-build "$app/MovieBox" | grep -w IOS
+          xcrun lipo -verify_arch arm64 "$app/MovieBox"
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --strict --verbose=2 "$app"
+          ditto -c -k --keepParent Payload MovieBox-Play-resign.ipa
+          unzip -t MovieBox-Play-resign.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MovieBox-Play-iPhone
+          path: apps/MovieBox-iOS/MovieBox-Play-resign.ipa
+          if-no-files-found: error
