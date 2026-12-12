@@ -15,4 +15,23 @@ exports:
 ...
 """)
     if k!='libSystem':args.append(str(p/f'{k}.tbd'))
-subprocess.run([sys.executable,'-m','ziglang','cc','-target','aarch64-ios.15.0','-Os','-g0','-fobjc-arc','-Lbuild','main.m',*args,'-o','build/MovieBox'],check=True)
+subprocess.run([sys.executable,'-m','ziglang','cc','-target','aarch64-ios.15.0','-Os','-g0','-fobjc-arc','-Wl,-headerpad,0x1000','-Lbuild','main.m',*args,'-o','build/MovieBox'],check=True)
+
+# Reserve room for the signing tool to insert LC_CODE_SIGNATURE without
+# moving ARM64 instructions. Validate the linker layout before packaging.
+import struct
+exe = p / 'MovieBox'
+data = bytearray(exe.read_bytes())
+count, size = struct.unpack_from('<II',data,16)
+pos = 32
+first_section = len(data)
+for _ in range(count):
+    cmd, length = struct.unpack_from('<II',data,pos)
+    if cmd == 0x19:
+        name = bytes(data[pos+8:pos+24]).rstrip(b'\0')
+        if name == b'__TEXT':
+            first_section = struct.unpack_from('<I',data,pos+72+48)[0]
+    pos += length
+if pos != size+32 or first_section-pos < 4096 or any(data[pos:first_section]):
+    raise ValueError('Missing empty Mach-O header space')
+print('Free bytes after Mach-O commands:',first_section-pos)

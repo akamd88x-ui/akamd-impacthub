@@ -11,3 +11,7 @@ Prototipe independen untuk iOS 15 ke atas. Unduh [IPA uji](./MovieBox-Play-unsig
 ## Build
 
 Gunakan Python 3 dengan Pillow. Pada macOS dengan Xcode, jalankan `python3 package.py` untuk mengompilasi dengan SDK iPhoneOS. Pada Linux, pasang juga `ziglang==0.13.0`. Build Linux menggunakan deklarasi Objective-C minimal dan stub linker yang dibuat oleh cross.py. Hasilnya eksperimental dan belum melalui pengujian dengan SDK Apple. Jalankan `unzip -t MovieBox-Play-unsigned.ipa` untuk memeriksa arsip. Pemeriksaan ini tidak menguji instalasi atau pemutaran di iOS.
+
+## 1.0.2
+
+Build Linux menyisakan 4096 byte setelah perintah Mach-O untuk proses signing. Gunakan profil yang mengizinkan ID aplikasi akhir dan perangkat Anda. Jika profil memakai App ID spesifik, gunakan profil untuk aplikasi ini atau pilih ID yang sesuai dan yang Anda kuasai saat signing. Jangan memakai ID aplikasi lain yang sudah terpasang. IPA pada repositori belum ditandatangani. Pengujian penyisipan perintah tanda tangan dilakukan di memori tanpa kredensial Apple.

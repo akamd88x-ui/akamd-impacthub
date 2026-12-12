@@ -35,16 +35,14 @@ jobs:
           plutil -lint "$app/Info.plist"
           xcrun vtool -show-build "$app/MovieBox" | grep -w IOS
           xcrun lipo "$app/MovieBox" -verify_arch arm64
-          plutil -replace CFBundleVersion -string 2 "$app/Info.plist"
-          plutil -replace CFBundleShortVersionString -string 1.0.1 "$app/Info.plist"
           test -x "$app/MovieBox"
           test -s "$app/index.html"
           codesign --force --sign - --timestamp=none "$app"
           codesign --verify --strict --verbose=2 "$app"
-          ditto -c -k --keepParent Payload MovieBox-Play-1.0.1-resign.ipa
-          unzip -t MovieBox-Play-1.0.1-resign.ipa
+          ditto -c -k --keepParent Payload MovieBox-Play-1.0.2-resign.ipa
+          unzip -t MovieBox-Play-1.0.2-resign.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: MovieBox-Play-iPhone
-          path: apps/MovieBox-iOS/MovieBox-Play-1.0.1-resign.ipa
+          path: apps/MovieBox-iOS/MovieBox-Play-1.0.2-resign.ipa
           if-no-files-found: error
