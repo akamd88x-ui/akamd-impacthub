@@ -39,10 +39,10 @@ jobs:
           test -s "$app/index.html"
           codesign --force --sign - --timestamp=none "$app"
           codesign --verify --strict --verbose=2 "$app"
-          ditto -c -k --keepParent Payload MovieBox-Play-1.0.2-resign.ipa
-          unzip -t MovieBox-Play-1.0.2-resign.ipa
+          ditto -c -k --keepParent Payload MovieBox-Play-1.0.3-resign.ipa
+          unzip -t MovieBox-Play-1.0.3-resign.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: MovieBox-Play-iPhone
-          path: apps/MovieBox-iOS/MovieBox-Play-1.0.2-resign.ipa
+          path: apps/MovieBox-iOS/MovieBox-Play-1.0.3-resign.ipa
           if-no-files-found: error

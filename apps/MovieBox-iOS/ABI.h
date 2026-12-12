@@ -8,7 +8,7 @@ typedef struct CGRect { CGPoint origin; CGSize size; } CGRect;
 @class NSDictionary, UIApplication, NSString, NSURL;
 @protocol UIApplicationDelegate
 @end
-__attribute__((objc_root_class)) @interface NSObject
+__attribute__((objc_root_class)) @interface NSObject { Class isa; }
 + (instancetype)alloc;
 + (instancetype)new;
 @end
@@ -66,4 +66,32 @@ extern int UIApplicationMain(int,char **,NSString *,NSString *);
 @end
 @interface UIViewController (Modal)
 - (void)presentViewController:(UIViewController *)vc animated:(BOOL)animated completion:(id)block;
+@end
+@interface UIView (Layout)
+@property CGRect frame;
+@property unsigned long autoresizingMask;
+- (void)addSubview:(UIView *)view;
+@end
+@interface UIColor (Palette)
++ (instancetype)whiteColor;
++ (instancetype)colorWithRed:(double)red green:(double)green blue:(double)blue alpha:(double)alpha;
+@end
+@interface UIFont:NSObject
++ (instancetype)boldSystemFontOfSize:(double)size;
+@end
+@interface UILabel:UIView
+@property(copy) NSString *text;
+@property(strong) UIFont *font;
+@property(strong) UIColor *textColor;
+@property long textAlignment;
+@end
+@interface UIButton:UIView
++ (instancetype)buttonWithType:(long)type;
+- (void)setTitle:(NSString *)title forState:(unsigned long)state;
+- (void)setTitleColor:(UIColor *)color forState:(unsigned long)state;
+- (void)addTarget:(id)target action:(SEL)action forControlEvents:(unsigned long)events;
+@end
+@interface UIViewController (Presentation)
+@property long modalPresentationStyle;
+- (UIViewController *)presentedViewController;
 @end
