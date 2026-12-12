@@ -1,0 +1,124 @@
+<!doctype html><html lang="id"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob: https:; img-src https://storage.googleapis.com; base-uri 'none'">
+<title>MovieBox • Pemutar</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:760px;background:#0b0e15;color:#f6f8ff;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:calc(18px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+header,section,nav,.row{display:flex;align-items:center;gap:10px}header{justify-content:space-between;margin-bottom:20px;font-size:23px;letter-spacing:-1px}
+i{font-style:normal;color:#56e5ba}button,input{font:inherit;border:0;border-radius:14px;padding:13px;background:#1c2230;color:inherit;min-height:44px}button{cursor:pointer;font-weight:600;font-size:14px}button:active{opacity:.7}
+.gold{color:#ffda92;background:#33291e}input{width:100%;min-width:0}article{margin:18px 0;padding:22px;border-radius:23px;background:radial-gradient(ellipse at 95% 15%,#246567,transparent 64%),linear-gradient(130deg,#192436,#101821);position:relative;overflow:hidden}
+article:after{content:"▶";position:absolute;right:2%;top:-12%;font-size:145px;opacity:.08;transform:rotate(-15deg);pointer-events:none}
+h1{font-size:29px;letter-spacing:-1px;margin:9px 0}h2{font-size:19px;margin:24px 0 12px}small,p{color:#aab6c9;line-height:1.5}small{font-size:12px}p{font-size:14px;margin:8px 0 16px}
+.primary{color:#07281e;background:#56e5ba}.row>*{flex:1}section{padding:12px 0;border-bottom:1px solid #222835}section button:first-child{flex:1;min-width:0;text-align:left;background:none;padding:0;display:flex;align-items:center;gap:12px}
+.thumb{width:88px;flex:none;height:60px;display:grid;place-items:center;background:#213342 center/cover;color:white;border-radius:10px;text-shadow:0 1px 5px black}
+strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-bottom:4px}section span{min-width:0}
+nav{position:fixed;bottom:0;left:0;right:0;background:#10141efc;border-top:1px solid #242936;justify-content:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}nav button{background:none;color:#98a3b8;flex:1;max-width:200px;padding:8px 0;font-size:13px}nav button.on{color:#56e5ba;background:#142e2d}
+video{width:100%;max-height:55vh;border-radius:16px;background:black;margin-bottom:10px}form{margin:12px 0}form>*{margin-bottom:8px}#status{color:#ffda92}#status:empty{display:none}[hidden]{display:none!important}
+</style>
+<header><b><i>▶</i> MovieBox</b><button class="gold" id="premium">✦ Premium</button></header>
+<div id="watch" hidden><video controls playsinline></video><div class="row"><strong id="playing"></strong><button id="close">Tutup</button></div></div>
+<div id="home"><article><small>MOVIEBOX WEB</small><h1>Film &amp; serial</h1><p>Jelajahi katalog dan periksa akses Premium lewat situs MovieBox.</p><button class="primary" id="open">Buka MovieBox ↗</button></article></div>
+<div id="account" hidden><h2>MovieBox Premium</h2><p>Menu Premium tersedia di situs MovieBox. Jika sudah berlangganan, periksa status dengan akun yang sama di situs tersebut. Pastikan alamat situs benar sebelum masuk.</p><button class="gold" id="check">Buka situs untuk cek Premium ↗</button><p>Pemutar independen ini tidak membaca akun Anda. Status Premium belum terverifikasi. Fitur yang hanya aktif pada APK modifikasi tidak ikut pindah.</p></div>
+<div id="media">
+<div class="row"><button id="file">＋ Video lokal</button><button id="link">＋ Tautan</button></div>
+<input type="file" accept="video/*" hidden id="pick">
+<form hidden><input required placeholder="Judul video" maxlength="120"><input required type="url" placeholder="https://…/video.mp4 atau .m3u8"><button class="primary">Tambah &amp; putar</button></form>
+<h2 id="heading">Pilihan video</h2>
+<input type="search" placeholder="Cari di pemutar" aria-label="Cari video">
+<p id="status" role="status"></p><div id="list"></div></div>
+<nav><button class="on">Beranda</button><button>Koleksi</button><button>Offline</button><button>Akun</button></nav>
+<script>
+const $=s=>document.querySelector(s),video=$('video'),form=$('form'),search=$('[type=search]'),pick=$('#pick');
+const note=s=>$('#status').textContent=s;
+const base='https://storage.googleapis.com/gtv-videos-bucket/sample/';
+const demos=['Big Buck Bunny','Sintel','Elephants Dream','Tears of Steel'].map((name,i)=>{
+ const key=['BigBuckBunny','Sintel','ElephantsDream','TearsOfSteel'][i];
+ return {name,id:base+key+'.mp4',cover:base+'images/'+key+'.jpg'};
+});
+let saved=[],tab=0,current=null,objectURL,db;
+try{saved=JSON.parse(localStorage.getItem('collection')||'[]')}catch{}
+function persist(){try{localStorage.setItem('collection',JSON.stringify(saved))}catch{note('Koleksi tidak bisa disimpan permanen.')}}
+function files(method,key,value){
+ return new Promise((resolve,reject)=>{
+ const tx=db.transaction('video',method==='get'?'readonly':'readwrite');
+ const store=tx.objectStore('video'),r=method==='put'?store.put(value,key):store[method](key);
+ tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);
+ });
+}
+try{const req=indexedDB.open('MovieBoxOffline',1);
+req.onupgradeneeded=()=>req.result.createObjectStore('video');
+req.onsuccess=()=>db=req.result;req.onerror=()=>note('Penyimpanan offline tidak tersedia.')}catch{}
+function save(v){if(!saved.some(x=>x.id===v.id))saved.unshift(v);persist();draw()}
+function stop(){
+ video.pause();current=null;video.removeAttribute('src');video.load();
+ if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;$('#watch').hidden=true;
+}
+async function play(v,file){
+ stop();note('');current=v;
+ try{
+ if(v.local){
+ const data=file||await files('get',v.id);
+ if(current!==v)return;
+ if(!data)throw Error();
+ video.src=objectURL=URL.createObjectURL(data);
+ }else video.src=v.id;
+ $('#playing').textContent=v.name;$('#watch').hidden=false;window.scrollTo(0,0);
+ video.onloadedmetadata=()=>{if(v.time && v.time<video.duration-3)video.currentTime=v.time};
+ video.play().catch(()=>{if(current===v)note('Tekan putar atau periksa sumber video.')});
+ }catch{note('Video tidak tersedia. Impor kembali dari File.')}
+}
+video.onerror=()=>{if(current)note('Gagal memutar. Periksa koneksi, format, atau tautan video.')};
+video.ontimeupdate=()=>{if(current&&Math.abs((current.time||0)-video.currentTime)>3){
+ current.time=Math.floor(video.currentTime);persist()}};
+video.onended=()=>{if(current)current.time=0;persist();draw()};
+$('#close').onclick=()=>{stop();draw()};
+function draw(){
+ const list=$('#list');list.replaceChildren();
+ const items=tab===2?saved.filter(v=>v.local):tab===1?saved:[...saved,...demos.filter(d=>!saved.some(v=>v.id===d.id))];
+ for(const v of items.filter(v=>v.name.toLowerCase().includes(search.value.trim().toLowerCase()))){
+ const member=saved.includes(v),row=document.createElement('section');
+ row.innerHTML='<button><span class="thumb">▶</span><span><strong></strong><small></small></span></button><button></button>';
+ row.querySelector('strong').textContent=v.name;
+ if(v.cover)row.querySelector('.thumb').style.backgroundImage='url('+v.cover+')';
+ row.querySelector('small').textContent=(v.local?'Offline':v.cover?'Video contoh':'Streaming')+(v.time?' · '+Math.floor(v.time/60)+' m '+v.time%60+' d':'');
+ row.firstChild.onclick=()=>{save(v);play(v)};
+ const b=row.lastChild;b.textContent=member?'Hapus':'Simpan';
+ b.onclick=async()=>{
+ if(!member)return save(v);
+ if(b.textContent!=='Yakin?'){b.textContent='Yakin?';return}
+ if(v===current)stop();
+ if(v.local)try{await files('delete',v.id)}catch{note('Gagal menghapus file.');return}
+ saved=saved.filter(x=>x!==v);persist();draw()};
+ list.append(row);
+ }
+ if(!list.children.length)list.innerHTML='<p>'+(search.value?'Video tidak ditemukan.':tab===2?'Pilih Video lokal untuk menyimpan salinan di perangkat.':'Simpan atau putar video dari Beranda.')+'</p>';
+}
+function select(i){
+ tab=i;search.value='';note('');$('#home').hidden=i!==0;$('#account').hidden=i!==3;$('#media').hidden=i===3;
+ $('#heading').textContent=['Pilihan video','Koleksi saya','Video offline',''][i];
+ document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',j===i));draw();window.scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>select(i));
+$('#premium').onclick=()=>select(3);
+$('#check').onclick=$('#open').onclick=()=>{
+ video.pause();
+ if(window.webkit?.messageHandlers?.moviebox)window.webkit.messageHandlers.moviebox.postMessage('open');
+ else window.open('https://moviebox.ph/id','_blank','noopener,noreferrer');
+};
+$('#file').onclick=()=>pick.click();
+pick.onchange=async()=>{
+ const file=pick.files[0];if(!file)return;pick.value='';
+ const v={id:'local-'+Date.now(),name:file.name,local:true};
+ note('Menyimpan video…');
+ try{await files('put',v.id,file);select(2);save(v);play(v,file)}
+ catch{play(v,file);note('Hanya diputar sementara. Penyimpanan tidak tersedia atau penuh.')}
+};
+$('#link').onclick=()=>form.hidden=!form.hidden;
+form.onsubmit=e=>{
+ e.preventDefault();const url=new URL(form.elements[1].value);
+ if(url.protocol!=='https:'||url.username||url.password)return note('Gunakan HTTPS tanpa kredensial.');
+ const v=saved.find(v=>v.id===url.href)||{id:url.href,name:form.elements[0].value.trim()||'Video'};
+ form.reset();form.hidden=true;select(1);save(v);play(v)
+};
+search.oninput=draw;draw();
+</script></html>
